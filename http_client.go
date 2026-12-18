@@ -2,6 +2,7 @@ package httpcli
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -74,7 +75,12 @@ func (httpcli *HttpCli) PostUnwrap(url string, values url.Values, rsp interface{
 
 // JsonPost http post req[json] wrap(rsp)[json]
 func (httpcli *HttpCli) JsonPost(url string, req interface{}, rsp interface{}, extendHeader http.Header) error {
-	body, err := httpcli.JsonPostBytes(url, req, extendHeader)
+	return httpcli.JsonPostContext(context.Background(), url, req, rsp, extendHeader)
+}
+
+// JsonPostContext 带 context 的 JSON POST（按 Wrap 解包，ctx 为 nil 时回退为 context.Background）。
+func (httpcli *HttpCli) JsonPostContext(ctx context.Context, url string, req interface{}, rsp interface{}, extendHeader http.Header) error {
+	body, err := httpcli.JsonPostBytesContext(ctx, url, req, extendHeader)
 	if err != nil {
 		return err
 	}
@@ -125,9 +131,17 @@ func (httpcli *HttpCli) PostBytes(url string, requestBytes []byte, extendHeader 
 
 // JsonPostBytes http post json  => []byte
 func (httpcli *HttpCli) JsonPostBytes(url string, req interface{}, extendHeader http.Header) ([]byte, error) {
+	return httpcli.JsonPostBytesContext(context.Background(), url, req, extendHeader)
+}
+
+// JsonPostBytesContext 带 context 的 JSON POST（返回原始响应字节，ctx 为 nil 时回退为 context.Background）。
+func (httpcli *HttpCli) JsonPostBytesContext(ctx context.Context, url string, req interface{}, extendHeader http.Header) ([]byte, error) {
 	request, err := GenJsonRequest(url, req, extendHeader)
 	if err != nil {
 		return EmptyBody, err
+	}
+	if ctx != nil {
+		request = request.WithContext(ctx)
 	}
 	resp, err := httpcli.do3(request)
 	if err != nil {
